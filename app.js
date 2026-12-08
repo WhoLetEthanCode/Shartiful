@@ -1,0 +1,220 @@
+// Shartiful: all front end. Each event is one JSON text file on textdb.dev.
+const DB = 'https://textdb.dev/api/data/shartiful-v1-';
+const $app = document.getElementById('app');
+const STATUS = { yes: ['👍', 'Going'], maybe: ['🤔', 'Maybe'], no: ['😢', "Can't Go"] };
+
+// ---------- storage ----------
+async function load(id) {
+  const r = await fetch(DB + id, { cache: 'no-store' });
+  const t = await r.text();
+  return t.trim() ? JSON.parse(t) : null;
+}
+async function save(id, ev) {
+  const r = await fetch(DB + id, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: ev ? JSON.stringify(ev) : '' });
+  if (!r.ok) throw new Error('Save failed (' + r.status + ')');
+}
+const local = {
+  get: k => JSON.parse(localStorage.getItem('shartiful:' + k) || 'null'),
+  set: (k, v) => localStorage.setItem('shartiful:' + k, JSON.stringify(v)),
+  del: k => localStorage.removeItem('shartiful:' + k),
+};
+
+// ---------- helpers ----------
+const rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+async function sha(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const base = () => location.href.split('#')[0];
+const fmtDate = iso => new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const going = ev => ev.rsvps.filter(r => r.status === 'yes').length;
+const pad = n => String(n).padStart(2, '0');
+function localParts(iso) {
+  const d = new Date(iso);
+  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+}
+function resizeImage(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 900 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = img.width * s; c.height = img.height * s;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      res(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// ---------- calendar ----------
+const icsDate = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+function calTimes(ev) { const s = new Date(ev.start); return [s, new Date(s.getTime() + 2 * 3600e3)]; }
+function googleCal(ev) {
+  const [s, e] = calTimes(ev);
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&' + new URLSearchParams({
+    text: ev.title, dates: icsDate(s) + '/' + icsDate(e), details: ev.description + '\n\n' + ev.link, location: ev.location,
+  });
+}
+function downloadIcs(ev) {
+  const [s, e] = calTimes(ev);
+  const t = x => String(x || '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Shartiful//EN', 'BEGIN:VEVENT',
+    'UID:' + ev.id + '@shartiful', 'DTSTAMP:' + icsDate(new Date()), 'DTSTART:' + icsDate(s), 'DTEND:' + icsDate(e),
+    'SUMMARY:' + t(ev.title), 'DESCRIPTION:' + t(ev.description + '\n\n' + ev.link), 'LOCATION:' + t(ev.location),
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  a.download = (ev.title || 'event').replace(/[^\w]+/g, '-') + '.ics';
+  a.click();
+}
+
+// ---------- views ----------
+function home() {
+  const mine = local.get('hosted') || [];
+  $app.innerHTML = `
+    <h1>Invites</h1>
+    ${mine.length ? `<h2>Your events</h2>${mine.map(m => `<a class="card row" href="#/e/${m.id}/${m.key}" style="text-decoration:none">${esc(m.title)}</a>`).join('')}` : ''}`;
+}
+
+function form(ev = {}) {
+  const p = ev.start ? localParts(ev.start) : { date: '', time: '' };
+  let image = ev.image || '';
+  $app.innerHTML = `
+    <form id="f">
+      <input name="title" class="title-input" placeholder="Untitled Event" value="${esc(ev.title)}" required>
+      <label>Image</label>
+      <img id="prev" class="poster" ${image ? `src="${image}"` : 'hidden'}>
+      <input type="file" name="img" accept="image/*">
+      ${image ? '<button type="button" class="ghost small" id="rmimg">Remove image</button>' : ''}
+      <div class="two">
+        <div><label>Date</label><input type="date" name="date" value="${p.date}" required></div>
+        <div><label>Time</label><input type="time" name="time" value="${p.time}" required></div>
+      </div>
+      <label>Location</label><input name="location" value="${esc(ev.location)}">
+      <label>Spots</label><input type="number" name="cap" min="1" placeholder="Unlimited" value="${ev.cap || ''}">
+      <label>Description</label><textarea name="description">${esc(ev.description)}</textarea>
+      <p class="actions"><button>${ev.id ? 'Save' : 'Create'}</button>${ev.id ? '<button type="button" class="ghost" id="cancel">Cancel</button>' : ''}</p>
+    </form>`;
+  const f = $app.querySelector('#f'), prev = $app.querySelector('#prev');
+  f.img.onchange = async () => {
+    if (!f.img.files[0]) return;
+    image = await resizeImage(f.img.files[0]);
+    prev.src = image; prev.hidden = false;
+  };
+  $app.querySelector('#rmimg')?.addEventListener('click', e => { image = ''; prev.hidden = true; e.target.remove(); });
+  $app.querySelector('#cancel')?.addEventListener('click', route);
+  return new Promise(resolve => {
+    f.onsubmit = e => {
+      e.preventDefault();
+      f.querySelector('button:not([type])').disabled = true;
+      resolve({
+        title: f.title.value.trim(), description: f.description.value.trim(), location: f.location.value.trim(),
+        start: new Date(`${f.date.value}T${f.time.value}`).toISOString(), cap: parseInt(f.cap.value) || null, image,
+      });
+    };
+  });
+}
+
+async function create() {
+  const data = await form();
+  const id = rand(10), key = rand(16);
+  const ev = { ...data, id, hostHash: await sha(key), rsvps: [], created: new Date().toISOString() };
+  try { await save(id, ev); } catch (e) { return fail(e); }
+  local.set('hosted', [...(local.get('hosted') || []), { id, key, title: ev.title }]);
+  location.hash = `#/e/${id}/${key}`;
+}
+
+async function show(id, key) {
+  $app.innerHTML = '<p class="center muted">Loading…</p>';
+  let ev;
+  try { ev = await load(id); } catch (e) { return fail(e); }
+  if (!ev) { $app.innerHTML = '<h1>Event not found</h1><p class="center"><a href="#/">Home</a></p>'; return; }
+  const isHost = key && (await sha(key)) === ev.hostHash;
+  ev.link = base() + '#/e/' + id;
+  const me = local.get('rsvp:' + id); // { token, name }
+  const mine = me && ev.rsvps.find(r => r.token === me.token);
+  const full = ev.cap && going(ev) >= ev.cap && mine?.status !== 'yes';
+  const counts = Object.keys(STATUS).map(s => [s, ev.rsvps.filter(r => r.status === s)]);
+
+  $app.innerHTML = `
+    <h1>${esc(ev.title)}</h1>
+    ${ev.image ? `<img class="poster" src="${ev.image}" alt="">` : ''}
+    <div class="card">
+      <div class="row"><span class="ico">📅</span>${fmtDate(ev.start)}</div>
+      ${ev.location ? `<div class="row"><span class="ico">📍</span><a href="https://maps.google.com/?q=${encodeURIComponent(ev.location)}" target="_blank">${esc(ev.location)}</a></div>` : ''}
+      <div class="row"><span class="ico">👥</span>${ev.cap ? `${going(ev)} / ${ev.cap} spots taken` : `${going(ev)} going · unlimited spots`}</div>
+      ${ev.description ? `<p class="desc">${esc(ev.description)}</p>` : ''}
+      <div class="actions"><a class="btn small ghost" href="${googleCal(ev)}" target="_blank">Google Calendar</a><button class="small ghost" id="ics">Apple / Outlook (.ics)</button></div>
+    </div>
+    <div class="card">
+      ${mine ? `<p class="center">You're <b>${STATUS[mine.status][1]}</b>, ${esc(mine.name)}</p>` : `<input id="name" placeholder="Your name" value="${esc(me?.name)}">`}
+      <div class="rsvp">${Object.entries(STATUS).map(([s, [emo, label]]) =>
+        `<button data-s="${s}" class="${mine?.status === s ? 'on' : ''}" ${s === 'yes' && full ? 'disabled' : ''}><span>${emo}</span>${s === 'yes' && full ? 'Full' : label}</button>`).join('')}</div>
+      ${mine ? '<p class="center"><button class="small ghost" id="unrsvp">Remove my RSVP</button></p>' : ''}
+    </div>
+    ${isHost ? `
+    <div class="card">
+      <h2 style="margin-top:0">Host controls</h2>
+      <p class="muted">Share link</p><div class="link-box">${esc(ev.link)}</div>
+      <p class="muted">Your private host link (don't share)</p><div class="link-box">${esc(ev.link + '/' + key)}</div>
+      <div class="actions"><button class="small" id="copy">Copy share link</button><button class="small ghost" id="edit">Edit</button><button class="small danger" id="del">Delete</button></div>
+      ${counts.map(([s, list]) => `<h2>${STATUS[s][0]} ${STATUS[s][1]} (${list.length})</h2>
+        <ul class="guests">${list.map(r => `<li class="row">${esc(r.name)}<button class="small ghost" data-kick="${r.token}" style="margin-left:auto">Remove</button></li>`).join('') || '<li class="muted">Nobody</li>'}</ul>`).join('')}
+    </div>` : `
+    <div class="card">${counts.map(([s, list]) => `<div class="row"><span class="ico">${STATUS[s][0]}</span>${list.map(r => esc(r.name)).join(', ') || '<span class="muted">—</span>'}</div>`).join('')}</div>`}`;
+
+  const q = s => $app.querySelector(s);
+  q('#ics').onclick = () => downloadIcs(ev);
+
+  // read-modify-write so we don't clobber RSVPs that came in since page load
+  const mutate = async fn => {
+    try { const fresh = await load(id); if (!fresh) return show(id, key); fn(fresh); await save(id, fresh); }
+    catch (e) { return fail(e); }
+    show(id, key);
+  };
+
+  $app.querySelectorAll('.rsvp button').forEach(b => b.onclick = () => {
+    const name = mine ? mine.name : q('#name').value.trim();
+    if (!name) { q('#name').focus(); return; }
+    const token = me?.token || rand(12);
+    local.set('rsvp:' + id, { token, name });
+    mutate(fresh => {
+      if (b.dataset.s === 'yes' && fresh.cap && going(fresh) >= fresh.cap && !fresh.rsvps.some(r => r.token === token && r.status === 'yes')) {
+        alert('Sorry, it just filled up.'); return;
+      }
+      fresh.rsvps = fresh.rsvps.filter(r => r.token !== token);
+      fresh.rsvps.push({ token, name, status: b.dataset.s, at: new Date().toISOString() });
+    });
+  });
+  q('#unrsvp')?.addEventListener('click', () => mutate(fresh => { fresh.rsvps = fresh.rsvps.filter(r => r.token !== me.token); }));
+
+  if (!isHost) return;
+  q('#copy').onclick = () => navigator.clipboard.writeText(ev.link).then(() => q('#copy').textContent = 'Copied');
+  $app.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => mutate(fresh => { fresh.rsvps = fresh.rsvps.filter(r => r.token !== b.dataset.kick); }));
+  q('#edit').onclick = async () => {
+    const data = await form(ev);
+    await mutate(fresh => Object.assign(fresh, data));
+    local.set('hosted', (local.get('hosted') || []).map(m => m.id === id ? { ...m, title: data.title } : m));
+  };
+  q('#del').onclick = async () => {
+    if (!confirm('Delete this event for everyone?')) return;
+    try { await save(id, null); } catch (e) { return fail(e); }
+    local.set('hosted', (local.get('hosted') || []).filter(m => m.id !== id));
+    location.hash = '#/';
+  };
+}
+
+function fail(e) { $app.innerHTML = `<h1>Uh oh</h1><p class="center">${esc(e.message)}</p>`; }
+
+function route() {
+  const [, page, id, key] = location.hash.split('/');
+  if (page === 'new') create();
+  else if (page === 'e' && id) show(id, key);
+  else home();
+}
+addEventListener('hashchange', route);
+route();

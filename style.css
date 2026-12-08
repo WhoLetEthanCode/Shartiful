@@ -1,0 +1,47 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; color: #f5f0ea;
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: radial-gradient(circle at 20% 0%, #6b4226 0%, transparent 50%),
+              radial-gradient(circle at 90% 30%, #8a5a2b 0%, transparent 45%), #1a120c;
+  background-attachment: fixed;
+}
+header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
+.logo { height: 40px; max-width: 60vw; object-fit: contain; display: block; background: #f5f0ea; padding: 6px 12px; border-radius: 999px; }
+main { max-width: 560px; margin: 0 auto; padding: 0 16px 60px; }
+h1 { font-size: 44px; line-height: 1.05; margin: 12px 0 20px; text-align: center; }
+h2 { font-size: 18px; margin: 28px 0 10px; }
+a { color: inherit; }
+.btn, button {
+  font: inherit; font-weight: 600; cursor: pointer; border: 0; border-radius: 999px;
+  padding: 12px 20px; background: #f5f0ea; color: #1a120c; text-decoration: none; display: inline-block; white-space: nowrap;
+}
+.btn.small, button.small { padding: 8px 14px; font-size: 14px; }
+button.ghost, .btn.ghost { background: rgba(255,255,255,.12); color: #f5f0ea; }
+button.danger { background: #b3261e; color: #fff; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+.card { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 16px; margin: 12px 0; backdrop-filter: blur(10px); }
+.poster { width: 100%; border-radius: 18px; display: block; margin-bottom: 16px; }
+.row { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
+.row .ico { width: 24px; text-align: center; }
+.desc { white-space: pre-wrap; }
+.muted { opacity: .65; font-size: 14px; }
+.center { text-align: center; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.rsvp { display: flex; gap: 10px; justify-content: center; margin: 12px 0; }
+.rsvp button { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 96px; padding: 12px 0;
+  border-radius: 50%; aspect-ratio: 1; justify-content: center; background: rgba(255,255,255,.12); color: #f5f0ea; font-size: 13px; }
+.rsvp button span { font-size: 30px; }
+.rsvp button.on { background: #f5f0ea; color: #1a120c; }
+label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+input, textarea {
+  width: 100%; font: inherit; color: inherit; padding: 12px; border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25);
+}
+input[type=file] { padding: 8px; }
+textarea { min-height: 100px; resize: vertical; }
+.title-input { font-size: 32px; font-weight: 700; text-align: center; }
+.two { display: flex; gap: 10px; } .two > * { flex: 1; }
+ul.guests { list-style: none; padding: 0; margin: 0; }
+ul.guests li { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+.link-box { word-break: break-all; font-size: 13px; background: rgba(0,0,0,.3); padding: 8px; border-radius: 8px; }
