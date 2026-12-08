@@ -217,12 +217,12 @@ async function show(id, key) {
 
 function fail(e) { $app.innerHTML = `<h1>Uh oh</h1><p class="center">${esc(e.message)}</p>`; }
 
-function route() {
+async function route() {
   const [, page, id, key] = location.hash.split('/');
   if (page === 'new') create();
   else if (page === 'e' && id) show(id, key);
   else if (page === 'why') why();
-  else if (page === 'admin') admin();
+  else if (page && (await sha(page)) === ADMIN_PATH_HASH) adminGate();
   else home();
 }
 addEventListener('hashchange', route);
@@ -234,6 +234,29 @@ function why() {
     <p>Two friends named Emily and Ethan were climbing and decided to make a shitty version of Partiful. Why? Well for starters we heard bad things about them.</p>
     <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
     <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>`;
+}
+
+// Admin lives at an unlisted address; only hashes are stored here, never the address or login.
+const ADMIN_PATH_HASH = '3e7f5ebba11f8935af35797b4b7c32fe2d23de4251c1e3f60e00491f969e6b0a';
+const ADMIN_LOGIN_HASH = '67e561dff90303bca31ec48aa590b3f10fe43ae5b5b256fa215b0eae1a898e6c';
+function adminGate() {
+  if (sessionStorage.getItem('shartiful:admin') === ADMIN_LOGIN_HASH) return admin();
+  $app.innerHTML = `
+    <h1>Admin</h1>
+    <form id="login" class="card">
+      <label>Username</label><input name="user" autocomplete="username" required>
+      <label>Password</label><input name="pw" type="password" autocomplete="current-password" required>
+      <p class="actions"><button>Log in</button></p>
+      <p class="muted" id="err" hidden>Wrong username or password.</p>
+    </form>`;
+  const f = $app.querySelector('#login');
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const h = await sha(`shartiful-admin-v1:${f.user.value.trim()}:${f.pw.value}`);
+    if (h !== ADMIN_LOGIN_HASH) { $app.querySelector('#err').hidden = false; return; }
+    sessionStorage.setItem('shartiful:admin', h);
+    admin();
+  };
 }
 
 async function admin() {
