@@ -13,6 +13,10 @@ async function save(id, ev) {
   const r = await fetch(DB + id, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: ev ? JSON.stringify(ev) : '' });
   if (!r.ok) throw new Error('Save failed (' + r.status + ')');
 }
+// Shared list of every event (one more text file). Failures here never block the event itself.
+async function updateIndex(fn) {
+  try { await save('index', fn((await load('index')) || [])); } catch (e) { console.warn('index update failed', e); }
+}
 const local = {
   get: k => JSON.parse(localStorage.getItem('shartiful:' + k) || 'null'),
   set: (k, v) => localStorage.setItem('shartiful:' + k, JSON.stringify(v)),
@@ -124,6 +128,7 @@ async function create() {
   const id = rand(10), key = rand(16);
   const ev = { ...data, id, hostHash: await sha(key), rsvps: [], created: new Date().toISOString() };
   try { await save(id, ev); } catch (e) { return fail(e); }
+  await updateIndex(l => [...l, { id, title: ev.title, start: ev.start, created: ev.created }]);
   local.set('hosted', [...(local.get('hosted') || []), { id, key, title: ev.title }]);
   location.hash = `#/e/${id}/${key}`;
 }
@@ -198,11 +203,13 @@ async function show(id, key) {
   q('#edit').onclick = async () => {
     const data = await form(ev);
     await mutate(fresh => Object.assign(fresh, data));
+    await updateIndex(l => l.map(e => e.id === id ? { ...e, title: data.title, start: data.start } : e));
     local.set('hosted', (local.get('hosted') || []).map(m => m.id === id ? { ...m, title: data.title } : m));
   };
   q('#del').onclick = async () => {
     if (!confirm('Delete this event for everyone?')) return;
     try { await save(id, null); } catch (e) { return fail(e); }
+    await updateIndex(l => l.filter(e => e.id !== id));
     local.set('hosted', (local.get('hosted') || []).filter(m => m.id !== id));
     location.hash = '#/';
   };
@@ -215,6 +222,7 @@ function route() {
   if (page === 'new') create();
   else if (page === 'e' && id) show(id, key);
   else if (page === 'why') why();
+  else if (page === 'admin') admin();
   else home();
 }
 addEventListener('hashchange', route);
@@ -226,4 +234,29 @@ function why() {
     <p>Two friends named Emily and Ethan were climbing and decided to make a shitty version of Partiful. Why? Well for starters we heard bad things about them.</p>
     <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
     <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>`;
+}
+
+async function admin() {
+  $app.innerHTML = '<p class="center muted">Loading…</p>';
+  let list;
+  try { list = (await load('index')) || []; } catch (e) { return fail(e); }
+  const events = await Promise.all(list.map(m => load(m.id).catch(() => null).then(ev => ({ ...m, ev }))));
+  $app.innerHTML = `
+    <h1>Admin</h1>
+    <p class="center muted">${events.length} event${events.length === 1 ? '' : 's'}</p>
+    ${events.map(({ id, title, ev }) => `
+      <div class="card">
+        <div class="row"><b><a href="#/e/${id}">${esc(ev?.title || title)}</a></b><button class="small danger" data-del="${id}" style="margin-left:auto">Delete</button></div>
+        ${ev ? `
+        <div class="muted">${fmtDate(ev.start)}${ev.location ? ' · ' + esc(ev.location) : ''} · ${going(ev)}${ev.cap ? ' / ' + ev.cap : ''} going</div>
+        ${Object.entries(STATUS).map(([s, [emo]]) => `<div class="row"><span class="ico">${emo}</span>${ev.rsvps.filter(r => r.status === s).map(r => esc(r.name)).join(', ') || '<span class="muted">—</span>'}</div>`).join('')}
+        <div class="actions"><a class="btn small ghost" href="${DB + id}" target="_blank">Raw JSON</a></div>`
+        : '<div class="muted">Missing (already deleted)</div>'}
+      </div>`).join('')}`;
+  $app.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('Delete this event for everyone?')) return;
+    try { await save(b.dataset.del, null); } catch (e) { return fail(e); }
+    await updateIndex(l => l.filter(e => e.id !== b.dataset.del));
+    admin();
+  });
 }
