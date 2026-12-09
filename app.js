@@ -232,6 +232,10 @@ function why() {
   $app.innerHTML = `
     <h1>Why we hate Partiful</h1>
     <p>Two friends named Emily and Ethan were climbing and decided to make a shitty version of Partiful. Why? Well for starters we heard bad things about them.</p>
+    <blockquote>“…not something that I see a ton of our users having concerns about.” <a href="https://www.thecut.com/article/wait-partifuls-founders-worked-at-palantir.html" target="_blank">The Cut</a></blockquote>
+    <blockquote>Partiful “found no evidence” of bulk access to users’ photo locations. <a href="https://techcrunch.com/2025/10/04/event-startup-partiful-wasnt-stripping-gps-locations-from-user-uploaded-photos/" target="_blank">TechCrunch</a></blockquote>
+    <blockquote>“How war crimes funded a party app” <a href="https://nyc-noise.com/drone-party" target="_blank">NYC Noise</a></blockquote>
+    <blockquote>“Very few people took us seriously.” <a href="https://fortune.com/2023/05/23/partiful-founders-startup-raises-series-a/" target="_blank">Fortune</a></blockquote>
     <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
     <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>`;
 }

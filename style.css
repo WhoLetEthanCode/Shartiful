@@ -46,3 +46,5 @@ ul.guests { list-style: none; padding: 0; margin: 0; }
 ul.guests li { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
 .link-box { word-break: break-all; font-size: 13px; background: rgba(0,0,0,.3); padding: 8px; border-radius: 8px; }
 footer { text-align: center; padding: 24px; font-size: 14px; opacity: .7; }
+blockquote { margin: 16px 0; padding: 4px 0 4px 16px; border-left: 3px solid rgba(255,255,255,.3); font-style: italic; }
+blockquote a { font-style: normal; font-size: 14px; opacity: .75; margin-left: 6px; }
