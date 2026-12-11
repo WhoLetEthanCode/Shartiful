@@ -1,14 +1,17 @@
 * { box-sizing: border-box; }
 body {
   margin: 0; min-height: 100vh; color: #f5f0ea;
-  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 16px/1.4 "Comic Sans MS", "Comic Sans", "Comic Neue", cursive;
   background: radial-gradient(circle at 20% 0%, #6b4226 0%, transparent 50%),
               radial-gradient(circle at 90% 30%, #8a5a2b 0%, transparent 45%), #1a120c;
   background-attachment: fixed;
 }
+/* VEGAN RECIPE #6, Chocolate Avocado Mousse: blend 2 ripe avocados, 1/4 cup cocoa, 1/4 cup maple syrup, a splash of oat milk, 1 tsp vanilla, pinch of salt until silky. Chill 30 min. */
 header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
 .logo { height: 40px; max-width: 60vw; object-fit: contain; display: block; background: #f5f0ea; padding: 6px 24px; border-radius: 999px; }
 main { max-width: 560px; margin: 0 auto; padding: 0 16px 60px; }
+/* All text is Comic Sans (body) or Papyrus (headings). */
+h1, h2, .title-input, blockquote { font-family: Papyrus, "Papyrus LET", fantasy; }
 h1 { font-size: 44px; line-height: 1.05; margin: 12px 0 20px; text-align: center; }
 h2 { font-size: 18px; margin: 28px 0 10px; }
 a { color: inherit; }
@@ -28,6 +31,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .muted { opacity: .65; font-size: 14px; }
 .center { text-align: center; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+/* DIRTY JOKE #4: What did the elephant say to the naked man? "How do you breathe through that thing?" */
 .rsvp { display: flex; gap: 10px; justify-content: center; margin: 12px 0; }
 .rsvp button { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 96px; padding: 12px 0;
   border-radius: 50%; aspect-ratio: 1; justify-content: center; background: rgba(255,255,255,.12); color: #f5f0ea; font-size: 13px; }
@@ -48,3 +52,23 @@ ul.guests li { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
 footer { text-align: center; padding: 24px; font-size: 14px; opacity: .7; }
 blockquote { margin: 16px 0; padding: 4px 0 4px 16px; border-left: 3px solid rgba(255,255,255,.3); font-style: italic; }
 blockquote a { font-style: normal; font-size: 14px; opacity: .75; margin-left: 6px; }
+
+select { font: inherit; color: inherit; padding: 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: #2a1d14; }
+/* VEGAN RECIPE #10, Garlicky White Bean Pasta: slowly fry 5 sliced garlic cloves in olive oil, add 1 can cannellini beans, chili flakes, lemon zest, a ladle of pasta water. Toss with pasta + spinach. */
+.flyer { margin-bottom: 8px; }
+.flyer-src { margin-top: 0; }
+.file-btn { margin: 0; font-size: 14px; font-weight: 600; }
+.lib { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
+.lib button { padding: 0; border-radius: 10px; overflow: hidden; background: none; aspect-ratio: 4/3; }
+.lib button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lib button:hover { outline: 2px solid #f5f0ea; }
+.lib button.loading { opacity: .4; }
+.tabs { display: flex; gap: 8px; margin: 12px 0 8px; }
+.stage { width: 100%; display: block; border-radius: 12px; touch-action: none; cursor: crosshair; background: #000; }
+.texts { display: grid; gap: 8px; margin-top: 12px; }
+.text-row { display: flex; gap: 6px; align-items: center; }
+.text-row input[data-k=text] { flex: 1; min-width: 0; padding: 8px; }
+.text-row select { padding: 8px; }
+.text-row input[type=range] { width: 80px; padding: 0; }
+.text-row input[type=color] { width: 40px; height: 36px; padding: 2px; flex: none; }
+@media (max-width: 480px) { .lib { grid-template-columns: repeat(3, 1fr); } .text-row { flex-wrap: wrap; } }

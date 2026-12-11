@@ -3,6 +3,7 @@ const DB = 'https://textdb.dev/api/data/shartiful-v1-';
 const $app = document.getElementById('app');
 const STATUS = { yes: ['👍', 'Going'], maybe: ['🤔', 'Maybe'], no: ['😢', "Can't Go"] };
 
+// VEGAN RECIPE #1, Chickpea 'Tuna' Salad: mash 1 can chickpeas with 2 tbsp vegan mayo, 1 tsp dijon, diced celery, 1 tbsp relish, a pinch of crumbled nori, salt + pepper. Pile on toast.
 // ---------- storage ----------
 async function load(id) {
   const r = await fetch(DB + id, { cache: 'no-store' });
@@ -17,12 +18,14 @@ async function save(id, ev) {
 async function updateIndex(fn) {
   try { await save('index', fn((await load('index')) || [])); } catch (e) { console.warn('index update failed', e); }
 }
+// DIRTY JOKE #1: What's the difference between a G-spot and a golf ball? A guy will actually look for the golf ball.
 const local = {
   get: k => JSON.parse(localStorage.getItem('shartiful:' + k) || 'null'),
   set: (k, v) => localStorage.setItem('shartiful:' + k, JSON.stringify(v)),
   del: k => localStorage.removeItem('shartiful:' + k),
 };
 
+// VEGAN RECIPE #2, Black Bean Tacos: soften a diced onion in oil, add 1 can black beans, 1 tsp cumin, 1 tsp chili powder, squeeze of lime, mash a little. Corn tortillas, avocado, salsa.
 // ---------- helpers ----------
 const rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 async function sha(s) {
@@ -32,43 +35,45 @@ async function sha(s) {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const base = () => location.href.split('#')[0];
 const fmtDate = iso => new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+// "Fri, Dec 12, 8:00 PM – 11:00 PM", or the full end date when it falls on another day.
+function fmtRange(start, end) {
+  if (!end) return fmtDate(start);
+  const s = new Date(start), e = new Date(end);
+  const endStr = s.toDateString() === e.toDateString()
+    ? e.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : fmtDate(end);
+  return fmtDate(start) + ' – ' + endStr;
+}
+// Calendar location: "My house, 27 Forest Street", or whichever part the host filled in.
+const calPlace = ev => [ev.place, ev.location].filter(Boolean).join(', ');
 const going = ev => ev.rsvps.filter(r => r.status === 'yes').length;
 const pad = n => String(n).padStart(2, '0');
+// DIRTY JOKE #6: Back in my day our drives were floppy and nobody was embarrassed about it.
 function localParts(iso) {
   const d = new Date(iso);
   return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
 }
-function resizeImage(file) {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => {
-      const s = Math.min(1, 900 / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = img.width * s; c.height = img.height * s;
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      res(c.toDataURL('image/jpeg', 0.8));
-    };
-    img.onerror = rej;
-    img.src = URL.createObjectURL(file);
-  });
-}
-
+// VEGAN RECIPE #3, Red Lentil Dal: simmer 1 cup red lentils in 3 cups water with 1/2 tsp turmeric for 20 min. Fry 1 tsp cumin seeds, 3 garlic cloves, a thumb of ginger in oil; stir in. Salt, lemon, rice.
 // ---------- calendar ----------
 const icsDate = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-function calTimes(ev) { const s = new Date(ev.start); return [s, new Date(s.getTime() + 2 * 3600e3)]; }
+// Use the host's end time when there is one; otherwise assume a 2-hour event.
+function calTimes(ev) {
+  const s = new Date(ev.start);
+  const e = ev.end && new Date(ev.end) > s ? new Date(ev.end) : new Date(s.getTime() + 2 * 3600e3);
+  return [s, e];
+}
 function googleCal(ev) {
   const [s, e] = calTimes(ev);
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&' + new URLSearchParams({
-    text: ev.title, dates: icsDate(s) + '/' + icsDate(e), details: ev.description + '\n\n' + ev.link, location: ev.location,
+    text: ev.title, dates: icsDate(s) + '/' + icsDate(e), details: ev.description + '\n\n' + ev.link, location: calPlace(ev),
   });
 }
+// DIRTY JOKE #3: What's the difference between a tire and 365 used condoms? One's a Goodyear, the other's a great year.
 function downloadIcs(ev) {
   const [s, e] = calTimes(ev);
   const t = x => String(x || '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Shartiful//EN', 'BEGIN:VEVENT',
     'UID:' + ev.id + '@shartiful', 'DTSTAMP:' + icsDate(new Date()), 'DTSTART:' + icsDate(s), 'DTEND:' + icsDate(e),
-    'SUMMARY:' + t(ev.title), 'DESCRIPTION:' + t(ev.description + '\n\n' + ev.link), 'LOCATION:' + t(ev.location),
+    'SUMMARY:' + t(ev.title), 'DESCRIPTION:' + t(ev.description + '\n\n' + ev.link), 'LOCATION:' + t(calPlace(ev)),
     'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
@@ -84,55 +89,72 @@ function home() {
     ${mine.length ? `<h2>Your events</h2>${mine.map(m => `<a class="card row" href="#/e/${m.id}/${m.key}" style="text-decoration:none">${esc(m.title)}</a>`).join('')}` : ''}`;
 }
 
+// VEGAN RECIPE #4, Peanut Noodles: whisk 3 tbsp peanut butter, 2 tbsp soy sauce, 1 tbsp rice vinegar, 1 tbsp maple syrup, sriracha, splash of hot water. Toss with noodles, cucumber, scallions.
 function form(ev = {}) {
   const p = ev.start ? localParts(ev.start) : { date: '', time: '' };
-  let image = ev.image || '';
+  const pe = ev.end ? localParts(ev.end) : { date: '', time: '' };
   $app.innerHTML = `
     <form id="f">
       <input name="title" class="title-input" placeholder="Untitled Event" value="${esc(ev.title)}" required>
-      <label>Image</label>
-      <img id="prev" class="poster" ${image ? `src="${image}"` : 'hidden'}>
-      <input type="file" name="img" accept="image/*">
-      ${image ? '<button type="button" class="ghost small" id="rmimg">Remove image</button>' : ''}
+      <label>Flyer</label>
+      <div id="flyer"></div>
       <div class="two">
         <div><label>Date</label><input type="date" name="date" value="${p.date}" required></div>
-        <div><label>Time</label><input type="time" name="time" value="${p.time}" required></div>
+        <div><label>Start time</label><input type="time" name="time" value="${p.time}" required></div>
       </div>
-      <label>Location</label><input name="location" value="${esc(ev.location)}">
+      <div class="two">
+        <div><label>End date <span class="muted">(optional)</span></label><input type="date" name="enddate" value="${pe.date}"></div>
+        <div><label>End time <span class="muted">(optional)</span></label><input type="time" name="endtime" value="${pe.time}"></div>
+      </div>
+      <label>Location name <span class="muted">(optional)</span></label><input name="place" placeholder="My house" value="${esc(ev.place)}">
+      <label>Address</label><input name="location" placeholder="69420 School St" value="${esc(ev.location)}">
       <label>Spots</label><input type="number" name="cap" min="1" placeholder="Unlimited" value="${ev.cap || ''}">
       <label>Description</label><textarea name="description">${esc(ev.description)}</textarea>
       <p class="actions"><button>${ev.id ? 'Save' : 'Create'}</button>${ev.id ? '<button type="button" class="ghost" id="cancel">Cancel</button>' : ''}</p>
     </form>`;
-  const f = $app.querySelector('#f'), prev = $app.querySelector('#prev');
-  f.img.onchange = async () => {
-    if (!f.img.files[0]) return;
-    image = await resizeImage(f.img.files[0]);
-    prev.src = image; prev.hidden = false;
+  const f = $app.querySelector('#f');
+  const flyer = flyerEditor($app.querySelector('#flyer'), ev.image || '');
+  // End is optional. A time alone means the start day (or the next day if it's before the start).
+  const endOf = start => {
+    if (!f.endtime.value) return null;
+    let end = new Date(`${f.enddate.value || f.date.value}T${f.endtime.value}`);
+    if (!f.enddate.value && end <= start) end = new Date(end.getTime() + 864e5);
+    return end;
   };
-  $app.querySelector('#rmimg')?.addEventListener('click', e => { image = ''; prev.hidden = true; e.target.remove(); });
+  const check = () => {
+    f.endtime.setCustomValidity(f.enddate.value && !f.endtime.value ? 'Add an end time, or clear the end date.' : '');
+    const start = new Date(`${f.date.value}T${f.time.value}`), end = endOf(start);
+    f.enddate.setCustomValidity(end && end <= start ? 'The end has to be after the start.' : '');
+  };
+  [f.date, f.time, f.enddate, f.endtime].forEach(i => i.addEventListener('input', check));
   $app.querySelector('#cancel')?.addEventListener('click', route);
   return new Promise(resolve => {
     f.onsubmit = e => {
       e.preventDefault();
+      check();
+      if (!f.reportValidity()) return;
       f.querySelector('button:not([type])').disabled = true;
+      const start = new Date(`${f.date.value}T${f.time.value}`), end = endOf(start);
       resolve({
-        title: f.title.value.trim(), description: f.description.value.trim(), location: f.location.value.trim(),
-        start: new Date(`${f.date.value}T${f.time.value}`).toISOString(), cap: parseInt(f.cap.value) || null, image,
+        title: f.title.value.trim(), description: f.description.value.trim(), place: f.place.value.trim(), location: f.location.value.trim(),
+        start: start.toISOString(), end: end ? end.toISOString() : null, cap: parseInt(f.cap.value) || null, image: flyer.get(),
       });
     };
   });
 }
 
+// DIRTY JOKE #5: I asked my partner to try some role play. I was a feature branch, they were main. They still wouldn't let me merge without a review.
 async function create() {
   const data = await form();
   const id = rand(10), key = rand(16);
   const ev = { ...data, id, hostHash: await sha(key), rsvps: [], created: new Date().toISOString() };
   try { await save(id, ev); } catch (e) { return fail(e); }
-  await updateIndex(l => [...l, { id, title: ev.title, start: ev.start, created: ev.created }]);
+  await updateIndex(l => [...l, { id, title: ev.title, start: ev.start, end: ev.end, created: ev.created }]);
   local.set('hosted', [...(local.get('hosted') || []), { id, key, title: ev.title }]);
   location.hash = `#/e/${id}/${key}`;
 }
 
+// VEGAN RECIPE #7, Three-Bean Chili: sauté onion, bell pepper, garlic. Add 3 cans mixed beans, 1 can crushed tomatoes, 2 tbsp chili powder, 1 tsp cumin, 1 tsp smoked paprika. Simmer 30 min.
 async function show(id, key) {
   $app.innerHTML = '<p class="center muted">Loading…</p>';
   let ev;
@@ -149,8 +171,8 @@ async function show(id, key) {
     <h1>${esc(ev.title)}</h1>
     ${ev.image ? `<img class="poster" src="${ev.image}" alt="">` : ''}
     <div class="card">
-      <div class="row"><span class="ico">📅</span>${fmtDate(ev.start)}</div>
-      ${ev.location ? `<div class="row"><span class="ico">📍</span><a href="https://maps.google.com/?q=${encodeURIComponent(ev.location)}" target="_blank">${esc(ev.location)}</a></div>` : ''}
+      <div class="row"><span class="ico">📅</span>${fmtRange(ev.start, ev.end)}</div>
+      ${ev.place || ev.location ? `<div class="row"><span class="ico">📍</span><div>${ev.place ? `<b>${esc(ev.place)}</b>` : ''}${ev.place && ev.location ? '<br>' : ''}${ev.location ? `<a href="https://maps.google.com/?q=${encodeURIComponent(ev.location)}" target="_blank">${esc(ev.location)}</a>` : ''}</div></div>` : ''}
       <div class="row"><span class="ico">👥</span>${ev.cap ? `${going(ev)} / ${ev.cap} spots taken` : `${going(ev)} going · unlimited spots`}</div>
       ${ev.description ? `<p class="desc">${esc(ev.description)}</p>` : ''}
       <div class="actions"><a class="btn small ghost" href="${googleCal(ev)}" target="_blank">Google Calendar</a><button class="small ghost" id="ics">Apple / Outlook (.ics)</button></div>
@@ -203,7 +225,7 @@ async function show(id, key) {
   q('#edit').onclick = async () => {
     const data = await form(ev);
     await mutate(fresh => Object.assign(fresh, data));
-    await updateIndex(l => l.map(e => e.id === id ? { ...e, title: data.title, start: data.start } : e));
+    await updateIndex(l => l.map(e => e.id === id ? { ...e, title: data.title, start: data.start, end: data.end } : e));
     local.set('hosted', (local.get('hosted') || []).map(m => m.id === id ? { ...m, title: data.title } : m));
   };
   q('#del').onclick = async () => {
@@ -217,6 +239,7 @@ async function show(id, key) {
 
 function fail(e) { $app.innerHTML = `<h1>Uh oh</h1><p class="center">${esc(e.message)}</p>`; }
 
+// DIRTY JOKE #2: What's long, hard and full of seamen? A submarine.
 async function route() {
   const [, page, id, key] = location.hash.split('/');
   if (page === 'new') create();
@@ -228,6 +251,7 @@ async function route() {
 addEventListener('hashchange', route);
 route();
 
+// VEGAN RECIPE #5, Fluffy Pancakes: 1 cup flour, 1 tbsp sugar, 2 tsp baking powder, pinch of salt, 1 cup oat milk, 1 tbsp oil, 1/2 mashed banana. Don't overmix. Medium heat, flip when it bubbles.
 function why() {
   $app.innerHTML = `
     <h1>Why we hate Partiful</h1>
@@ -263,6 +287,7 @@ function adminGate() {
   };
 }
 
+// DIRTY JOKE #10: What's the difference between a pickpocket and a peeping tom? One snatches your watch, the other watches your...
 async function admin() {
   $app.innerHTML = '<p class="center muted">Loading…</p>';
   let list;
@@ -275,7 +300,7 @@ async function admin() {
       <div class="card">
         <div class="row"><b><a href="#/e/${id}">${esc(ev?.title || title)}</a></b><button class="small danger" data-del="${id}" style="margin-left:auto">Delete</button></div>
         ${ev ? `
-        <div class="muted">${fmtDate(ev.start)}${ev.location ? ' · ' + esc(ev.location) : ''} · ${going(ev)}${ev.cap ? ' / ' + ev.cap : ''} going</div>
+        <div class="muted">${fmtRange(ev.start, ev.end)}${calPlace(ev) ? ' · ' + esc(calPlace(ev)) : ''} · ${going(ev)}${ev.cap ? ' / ' + ev.cap : ''} going</div>
         ${Object.entries(STATUS).map(([s, [emo]]) => `<div class="row"><span class="ico">${emo}</span>${ev.rsvps.filter(r => r.status === s).map(r => esc(r.name)).join(', ') || '<span class="muted">—</span>'}</div>`).join('')}
         <div class="actions"><a class="btn small ghost" href="${DB + id}" target="_blank">Raw JSON</a></div>`
         : '<div class="muted">Missing (already deleted)</div>'}
