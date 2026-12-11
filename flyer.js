@@ -1,6 +1,6 @@
 // Flyer editor: pick or upload a photo, crop it, put text on it, flatten to one JPEG data URL.
 // Real Papyrus / Comic Sans when the device has them; otherwise the free lookalikes
-// Macondo and Comic Neue Bold, loaded from Google Fonts in index.html (phones lack the originals).
+// Macondo and Comic Neue Bold, hosted in fonts/ (see style.css) (phones lack the originals).
 const FONTS = {
   papyrus: 'Papyrus, "Papyrus LET", Macondo, fantasy',
   comic: '"Comic Sans MS", "Comic Sans", "Comic Neue", cursive',

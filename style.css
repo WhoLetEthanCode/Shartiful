@@ -1,3 +1,6 @@
+/* Flyer-text fallbacks for devices without Comic Sans / Papyrus. Hosted here (SIL OFL, see fonts/) so no request goes to Google. */
+@font-face { font-family: "Comic Neue"; font-weight: 700; font-display: swap; src: url(fonts/comic-neue-bold.woff2) format("woff2"); }
+@font-face { font-family: "Macondo"; font-weight: 400; font-display: swap; src: url(fonts/macondo.woff2) format("woff2"); }
 * { box-sizing: border-box; }
 body {
   margin: 0; min-height: 100vh; color: #f5f0ea;
