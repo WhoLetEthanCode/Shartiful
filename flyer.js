@@ -8,7 +8,7 @@ const FONTS = {
 // Canvas text only uses fonts that are already loaded, so fetch the fallbacks before drawing.
 const fontsReady = Promise.all(['bold 40px Macondo', 'bold 40px "Comic Neue"'].map(f => document.fonts.load(f).catch(() => {})));
 // Our own photos, hosted in library/ (thumbs/ holds small previews).
-const LIBRARY = Array.from({ length: 23 }, (_, i) => String(i + 1).padStart(2, '0'));
+const LIBRARY = Array.from({ length: 29 }, (_, i) => String(i + 1).padStart(2, '0'));
 const libUrl = (id, thumb) => `library/${thumb ? 'thumbs/' : ''}${id}.jpg`;
 const ASPECTS = { Free: 0, Square: 1, '4:5': 4 / 5, '3:2': 3 / 2, '16:9': 16 / 9 };
 const OUT_MAX = 900; // longest side of the saved flyer
