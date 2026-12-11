@@ -239,8 +239,8 @@ function why() {
     <p>In 2025, Partiful released the audacious and despicable “Crush” feature, which allows you to wage psychological warfare on your friends by sending anonymous “Crushes.” Who do you think you are? Tinder? Now, with a messaging feature and god knows what else coming down the pipeline, it’s apparent that Partiful, like any other social media company, is aiming for world domination. They want to know who you like, what you do, and where you go. Sound familiar?</p>
     <p>All we wanted was to RSVP to a house party without digging out the password manager or supporting data mining operations. Now, with Shartiful, you can.</p>
     <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-    <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>`
-    <img class="poster" src="founders.jpg" alt="Emily and Ethan">;
+    <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>
+    <img class="poster" src="founders.jpg" alt="Emily and Ethan">`;
 }
 
 // Admin lives at an unlisted address; only hashes are stored here, never the address or login.
