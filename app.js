@@ -187,7 +187,7 @@ async function show(id, key) {
     <div class="card">
       <h2 style="margin-top:0">Host controls</h2>
       <p class="muted">Share link</p><div class="link-box">${esc(ev.link)}</div>
-      <p class="muted">Your private host link (don't share)</p><div class="link-box">${esc(ev.link + '/' + key)}</div>
+      <p class="muted">Your private host link (don't share). Copy this link so you can edit this event in the future.</p><div class="link-box">${esc(ev.link + '/' + key)}</div>
       <div class="actions"><button class="small" id="copy">Copy share link</button><button class="small ghost" id="edit">Edit</button><button class="small danger" id="del">Delete</button></div>
       ${counts.map(([s, list]) => `<h2>${STATUS[s][0]} ${STATUS[s][1]} (${list.length})</h2>
         <ul class="guests">${list.map(r => `<li class="row">${esc(r.name)}<button class="small ghost" data-kick="${r.token}" style="margin-left:auto">Remove</button></li>`).join('') || '<li class="muted">Nobody</li>'}</ul>`).join('')}
