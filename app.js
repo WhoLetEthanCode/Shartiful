@@ -32,35 +32,34 @@ async function sha(s) {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const base = () => location.href.split('#')[0];
 const fmtDate = iso => new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+// "Fri, Dec 12, 8:00 PM – 11:00 PM", or the full end date when it falls on another day.
+function fmtRange(start, end) {
+  if (!end) return fmtDate(start);
+  const s = new Date(start), e = new Date(end);
+  const endStr = s.toDateString() === e.toDateString()
+    ? e.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : fmtDate(end);
+  return fmtDate(start) + ' – ' + endStr;
+}
+// Calendar location: "My house, 27 Forest Street", or whichever part the host filled in.
+const calPlace = ev => [ev.place, ev.location].filter(Boolean).join(', ');
 const going = ev => ev.rsvps.filter(r => r.status === 'yes').length;
 const pad = n => String(n).padStart(2, '0');
 function localParts(iso) {
   const d = new Date(iso);
   return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
 }
-function resizeImage(file) {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => {
-      const s = Math.min(1, 900 / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = img.width * s; c.height = img.height * s;
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      res(c.toDataURL('image/jpeg', 0.8));
-    };
-    img.onerror = rej;
-    img.src = URL.createObjectURL(file);
-  });
-}
-
 // ---------- calendar ----------
 const icsDate = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-function calTimes(ev) { const s = new Date(ev.start); return [s, new Date(s.getTime() + 2 * 3600e3)]; }
+// Use the host's end time when there is one; otherwise assume a 2-hour event.
+function calTimes(ev) {
+  const s = new Date(ev.start);
+  const e = ev.end && new Date(ev.end) > s ? new Date(ev.end) : new Date(s.getTime() + 2 * 3600e3);
+  return [s, e];
+}
 function googleCal(ev) {
   const [s, e] = calTimes(ev);
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&' + new URLSearchParams({
-    text: ev.title, dates: icsDate(s) + '/' + icsDate(e), details: ev.description + '\n\n' + ev.link, location: ev.location,
+    text: ev.title, dates: icsDate(s) + '/' + icsDate(e), details: ev.description + '\n\n' + ev.link, location: calPlace(ev),
   });
 }
 function downloadIcs(ev) {
@@ -68,7 +67,7 @@ function downloadIcs(ev) {
   const t = x => String(x || '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Shartiful//EN', 'BEGIN:VEVENT',
     'UID:' + ev.id + '@shartiful', 'DTSTAMP:' + icsDate(new Date()), 'DTSTART:' + icsDate(s), 'DTEND:' + icsDate(e),
-    'SUMMARY:' + t(ev.title), 'DESCRIPTION:' + t(ev.description + '\n\n' + ev.link), 'LOCATION:' + t(ev.location),
+    'SUMMARY:' + t(ev.title), 'DESCRIPTION:' + t(ev.description + '\n\n' + ev.link), 'LOCATION:' + t(calPlace(ev)),
     'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
@@ -86,38 +85,52 @@ function home() {
 
 function form(ev = {}) {
   const p = ev.start ? localParts(ev.start) : { date: '', time: '' };
-  let image = ev.image || '';
+  const pe = ev.end ? localParts(ev.end) : { date: '', time: '' };
   $app.innerHTML = `
     <form id="f">
       <input name="title" class="title-input" placeholder="Untitled Event" value="${esc(ev.title)}" required>
-      <label>Image</label>
-      <img id="prev" class="poster" ${image ? `src="${image}"` : 'hidden'}>
-      <input type="file" name="img" accept="image/*">
-      ${image ? '<button type="button" class="ghost small" id="rmimg">Remove image</button>' : ''}
+      <label>Flyer</label>
+      <div id="flyer"></div>
       <div class="two">
         <div><label>Date</label><input type="date" name="date" value="${p.date}" required></div>
-        <div><label>Time</label><input type="time" name="time" value="${p.time}" required></div>
+        <div><label>Start time</label><input type="time" name="time" value="${p.time}" required></div>
       </div>
-      <label>Location</label><input name="location" value="${esc(ev.location)}">
+      <div class="two">
+        <div><label>End date <span class="muted">(optional)</span></label><input type="date" name="enddate" value="${pe.date}"></div>
+        <div><label>End time <span class="muted">(optional)</span></label><input type="time" name="endtime" value="${pe.time}"></div>
+      </div>
+      <label>Location name <span class="muted">(optional)</span></label><input name="place" placeholder="My house" value="${esc(ev.place)}">
+      <label>Address</label><input name="location" placeholder="69420 School St" value="${esc(ev.location)}">
       <label>Spots</label><input type="number" name="cap" min="1" placeholder="Unlimited" value="${ev.cap || ''}">
       <label>Description</label><textarea name="description">${esc(ev.description)}</textarea>
       <p class="actions"><button>${ev.id ? 'Save' : 'Create'}</button>${ev.id ? '<button type="button" class="ghost" id="cancel">Cancel</button>' : ''}</p>
     </form>`;
-  const f = $app.querySelector('#f'), prev = $app.querySelector('#prev');
-  f.img.onchange = async () => {
-    if (!f.img.files[0]) return;
-    image = await resizeImage(f.img.files[0]);
-    prev.src = image; prev.hidden = false;
+  const f = $app.querySelector('#f');
+  const flyer = flyerEditor($app.querySelector('#flyer'), ev.image || '');
+  // End is optional. A time alone means the start day (or the next day if it's before the start).
+  const endOf = start => {
+    if (!f.endtime.value) return null;
+    let end = new Date(`${f.enddate.value || f.date.value}T${f.endtime.value}`);
+    if (!f.enddate.value && end <= start) end = new Date(end.getTime() + 864e5);
+    return end;
   };
-  $app.querySelector('#rmimg')?.addEventListener('click', e => { image = ''; prev.hidden = true; e.target.remove(); });
+  const check = () => {
+    f.endtime.setCustomValidity(f.enddate.value && !f.endtime.value ? 'Add an end time, or clear the end date.' : '');
+    const start = new Date(`${f.date.value}T${f.time.value}`), end = endOf(start);
+    f.enddate.setCustomValidity(end && end <= start ? 'The end has to be after the start.' : '');
+  };
+  [f.date, f.time, f.enddate, f.endtime].forEach(i => i.addEventListener('input', check));
   $app.querySelector('#cancel')?.addEventListener('click', route);
   return new Promise(resolve => {
     f.onsubmit = e => {
       e.preventDefault();
+      check();
+      if (!f.reportValidity()) return;
       f.querySelector('button:not([type])').disabled = true;
+      const start = new Date(`${f.date.value}T${f.time.value}`), end = endOf(start);
       resolve({
-        title: f.title.value.trim(), description: f.description.value.trim(), location: f.location.value.trim(),
-        start: new Date(`${f.date.value}T${f.time.value}`).toISOString(), cap: parseInt(f.cap.value) || null, image,
+        title: f.title.value.trim(), description: f.description.value.trim(), place: f.place.value.trim(), location: f.location.value.trim(),
+        start: start.toISOString(), end: end ? end.toISOString() : null, cap: parseInt(f.cap.value) || null, image: flyer.get(),
       });
     };
   });
@@ -128,7 +141,7 @@ async function create() {
   const id = rand(10), key = rand(16);
   const ev = { ...data, id, hostHash: await sha(key), rsvps: [], created: new Date().toISOString() };
   try { await save(id, ev); } catch (e) { return fail(e); }
-  await updateIndex(l => [...l, { id, title: ev.title, start: ev.start, created: ev.created }]);
+  await updateIndex(l => [...l, { id, title: ev.title, start: ev.start, end: ev.end, created: ev.created }]);
   local.set('hosted', [...(local.get('hosted') || []), { id, key, title: ev.title }]);
   location.hash = `#/e/${id}/${key}`;
 }
@@ -149,8 +162,8 @@ async function show(id, key) {
     <h1>${esc(ev.title)}</h1>
     ${ev.image ? `<img class="poster" src="${ev.image}" alt="">` : ''}
     <div class="card">
-      <div class="row"><span class="ico">📅</span>${fmtDate(ev.start)}</div>
-      ${ev.location ? `<div class="row"><span class="ico">📍</span><a href="https://maps.google.com/?q=${encodeURIComponent(ev.location)}" target="_blank">${esc(ev.location)}</a></div>` : ''}
+      <div class="row"><span class="ico">📅</span>${fmtRange(ev.start, ev.end)}</div>
+      ${ev.place || ev.location ? `<div class="row"><span class="ico">📍</span><div>${ev.place ? `<b>${esc(ev.place)}</b>` : ''}${ev.place && ev.location ? '<br>' : ''}${ev.location ? `<a href="https://maps.google.com/?q=${encodeURIComponent(ev.location)}" target="_blank">${esc(ev.location)}</a>` : ''}</div></div>` : ''}
       <div class="row"><span class="ico">👥</span>${ev.cap ? `${going(ev)} / ${ev.cap} spots taken` : `${going(ev)} going · unlimited spots`}</div>
       ${ev.description ? `<p class="desc">${esc(ev.description)}</p>` : ''}
       <div class="actions"><a class="btn small ghost" href="${googleCal(ev)}" target="_blank">Google Calendar</a><button class="small ghost" id="ics">Apple / Outlook (.ics)</button></div>
@@ -165,7 +178,7 @@ async function show(id, key) {
     <div class="card">
       <h2 style="margin-top:0">Host controls</h2>
       <p class="muted">Share link</p><div class="link-box">${esc(ev.link)}</div>
-      <p class="muted">Your private host link (don't share)</p><div class="link-box">${esc(ev.link + '/' + key)}</div>
+      <p class="muted">Your private host link (don't share). Copy this link so you can edit this event in the future.</p><div class="link-box">${esc(ev.link + '/' + key)}</div>
       <div class="actions"><button class="small" id="copy">Copy share link</button><button class="small ghost" id="edit">Edit</button><button class="small danger" id="del">Delete</button></div>
       ${counts.map(([s, list]) => `<h2>${STATUS[s][0]} ${STATUS[s][1]} (${list.length})</h2>
         <ul class="guests">${list.map(r => `<li class="row">${esc(r.name)}<button class="small ghost" data-kick="${r.token}" style="margin-left:auto">Remove</button></li>`).join('') || '<li class="muted">Nobody</li>'}</ul>`).join('')}
@@ -203,7 +216,7 @@ async function show(id, key) {
   q('#edit').onclick = async () => {
     const data = await form(ev);
     await mutate(fresh => Object.assign(fresh, data));
-    await updateIndex(l => l.map(e => e.id === id ? { ...e, title: data.title, start: data.start } : e));
+    await updateIndex(l => l.map(e => e.id === id ? { ...e, title: data.title, start: data.start, end: data.end } : e));
     local.set('hosted', (local.get('hosted') || []).map(m => m.id === id ? { ...m, title: data.title } : m));
   };
   q('#del').onclick = async () => {
@@ -278,7 +291,7 @@ async function admin() {
       <div class="card">
         <div class="row"><b><a href="#/e/${id}">${esc(ev?.title || title)}</a></b><button class="small danger" data-del="${id}" style="margin-left:auto">Delete</button></div>
         ${ev ? `
-        <div class="muted">${fmtDate(ev.start)}${ev.location ? ' · ' + esc(ev.location) : ''} · ${going(ev)}${ev.cap ? ' / ' + ev.cap : ''} going</div>
+        <div class="muted">${fmtRange(ev.start, ev.end)}${calPlace(ev) ? ' · ' + esc(calPlace(ev)) : ''} · ${going(ev)}${ev.cap ? ' / ' + ev.cap : ''} going</div>
         ${Object.entries(STATUS).map(([s, [emo]]) => `<div class="row"><span class="ico">${emo}</span>${ev.rsvps.filter(r => r.status === s).map(r => esc(r.name)).join(', ') || '<span class="muted">—</span>'}</div>`).join('')}
         <div class="actions"><a class="btn small ghost" href="${DB + id}" target="_blank">Raw JSON</a></div>`
         : '<div class="muted">Missing (already deleted)</div>'}
