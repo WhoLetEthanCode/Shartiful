@@ -230,7 +230,6 @@ route();
 
 function why() {
   $app.innerHTML = `
-    <img class="poster" src="founders.jpg" alt="Emily and Ethan">
     <h1>Why we hate Partiful</h1>
     <p>Two friends named Emily and Ethan were climbing and decided to make a shitty version of Partiful. Why? Well for starters we heard bad things about them.</p>
     <blockquote>At least six of Partiful’s staff members are Palantir alums, including the app’s CEO and CTO, Shreya Murthy and Joy Tao. (Partiful, according to Murthy, is a 25-person company.) Palantir was co-founded by right-wing billionaire Peter Thiel, one of President Donald Trump’s most prominent supporters. <a href="https://www.thecut.com/article/wait-partifuls-founders-worked-at-palantir.html" target="_blank">The Cut</a></blockquote>
@@ -240,7 +239,8 @@ function why() {
     <p>In 2025, Partiful released the audacious and despicable “Crush” feature, which allows you to wage psychological warfare on your friends by sending anonymous “Crushes.” Who do you think you are? Tinder? Now, with a messaging feature and god knows what else coming down the pipeline, it’s apparent that Partiful, like any other social media company, is aiming for world domination. They want to know who you like, what you do, and where you go. Sound familiar?</p>
     <p>All we wanted was to RSVP to a house party without digging out the password manager or supporting data mining operations. Now, with Shartiful, you can.</p>
     <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-    <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>`;
+    <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>`
+    <img class="poster" src="founders.jpg" alt="Emily and Ethan">;
 }
 
 // Admin lives at an unlisted address; only hashes are stored here, never the address or login.
