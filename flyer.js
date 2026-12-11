@@ -37,6 +37,7 @@ function flyerEditor(root, initial) {
   let texts = [];          // {text, font, size (fraction of width), color, x, y (fractions, center)}
   let picking = false;
   let drag = null;
+  let touched = false;     // stays false while editing an event whose flyer the host never changes
 
   root.className = 'flyer';
   const render = () => {
@@ -172,6 +173,7 @@ function flyerEditor(root, initial) {
 
   function onMove(e) {
     if (!drag) return;
+    touched = true;
     const c = stage(); const [px, py] = toCanvas(e);
     if (drag.type === 'move') {
       crop.x = Math.min(Math.max(0, px / drag.k - drag.ox), src.width - crop.w);
@@ -198,25 +200,28 @@ function flyerEditor(root, initial) {
     const q = s => root.querySelector(s);
     q('input[type=file]').onchange = e => {
       const f = e.target.files[0]; if (!f) return;
+      touched = true;
       const url = URL.createObjectURL(f);
       setSource(loadImg(url).finally(() => setTimeout(() => URL.revokeObjectURL(url), 0)));
     };
     root.querySelectorAll('[data-lib]').forEach(b => b.onclick = () => {
       b.classList.add('loading');
+      touched = true;
       setSource(loadImg(libUrl(b.dataset.lib, 1500, 1000), true));
     });
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const a = b.dataset.act;
-      if (a === 'lib') picking = !picking;
+      if (a === 'lib') picking = !picking; else touched = true;
       if (a === 'rm') { src = crop = null; texts = []; }
       if (a === 'reset') { crop = { x: 0, y: 0, w: src.width, h: src.height }; aspect = 0; }
       if (a === 'addtext') texts.push({ text: 'Party time', font: texts.length % 2 ? 'comic' : 'papyrus', size: 0.09, color: '#ffffff', x: 0.5, y: Math.min(0.85, 0.2 + texts.length * 0.15) });
       render();
     });
     root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; render(); });
-    root.querySelectorAll('[data-aspect]').forEach(b => b.onclick = () => { fitAspect(ASPECTS[b.dataset.aspect]); render(); });
-    root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { texts.splice(+b.dataset.del, 1); render(); });
+    root.querySelectorAll('[data-aspect]').forEach(b => b.onclick = () => { touched = true; fitAspect(ASPECTS[b.dataset.aspect]); render(); });
+    root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { touched = true; texts.splice(+b.dataset.del, 1); render(); });
     root.querySelectorAll('.text-row [data-k]').forEach(inp => inp.oninput = () => {
+      touched = true;
       const t = texts[+inp.closest('.text-row').dataset.i], k = inp.dataset.k;
       t[k] = k === 'size' ? parseFloat(inp.value) : inp.value;
       draw();
@@ -233,7 +238,9 @@ function flyerEditor(root, initial) {
 
   return {
     // Flattened JPEG data URL, or '' when there is no image.
+    // An untouched flyer is returned as-is, so saving an edit doesn't re-compress it (or drop it if it hasn't loaded yet).
     get() {
+      if (!touched) return initial;
       if (!src) return '';
       const c = document.createElement('canvas');
       [c.width, c.height] = outSize();
