@@ -230,6 +230,7 @@ route();
 
 function why() {
   $app.innerHTML = `
+    <img class="poster" src="founders.jpg" alt="Emily and Ethan">
     <h1>Why we hate Partiful</h1>
     <p>Two friends named Emily and Ethan were climbing and decided to make a shitty version of Partiful. Why? Well for starters we heard bad things about them.</p>
     <blockquote>At least six of Partiful’s staff members are Palantir alums, including the app’s CEO and CTO, Shreya Murthy and Joy Tao. (Partiful, according to Murthy, is a 25-person company.) Palantir was co-founded by right-wing billionaire Peter Thiel, one of President Donald Trump’s most prominent supporters. <a href="https://www.thecut.com/article/wait-partifuls-founders-worked-at-palantir.html" target="_blank">The Cut</a></blockquote>
