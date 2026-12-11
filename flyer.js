@@ -7,9 +7,9 @@ const FONTS = {
 };
 // Canvas text only uses fonts that are already loaded, so fetch the fallbacks before drawing.
 const fontsReady = Promise.all(['bold 40px Macondo', 'bold 40px "Comic Neue"'].map(f => document.fonts.load(f).catch(() => {})));
-// 30 photos from picsum.photos (Unsplash license). They allow cross-origin canvas use.
-const LIBRARY = [10, 11, 13, 16, 17, 19, 25, 28, 29, 30, 35, 39, 40, 43, 46, 49, 53, 56, 57, 58, 63, 65, 68, 74, 75, 77, 82, 83, 84, 96];
-const libUrl = (id, w, h) => `https://picsum.photos/id/${id}/${w}/${h}`;
+// Our own photos, hosted in library/ (thumbs/ holds small previews).
+const LIBRARY = Array.from({ length: 23 }, (_, i) => String(i + 1).padStart(2, '0'));
+const libUrl = (id, thumb) => `library/${thumb ? 'thumbs/' : ''}${id}.jpg`;
 const ASPECTS = { Free: 0, Square: 1, '4:5': 4 / 5, '3:2': 3 / 2, '16:9': 16 / 9 };
 const OUT_MAX = 900; // longest side of the saved flyer
 const MIN_CROP = 30;
@@ -51,7 +51,7 @@ function flyerEditor(root, initial) {
         <button type="button" class="small ghost" data-act="lib">${picking ? 'Close library' : 'Pick from library'}</button>
         ${src ? '<button type="button" class="small ghost" data-act="rm">Remove</button>' : ''}
       </div>
-      ${picking ? `<div class="lib">${LIBRARY.map(id => `<button type="button" data-lib="${id}" title="Photo ${id}"><img src="${libUrl(id, 200, 150)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+      ${picking ? `<div class="lib">${LIBRARY.map(id => `<button type="button" data-lib="${id}" title="Photo ${id}"><img src="${libUrl(id, true)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
       ${src ? `
       <div class="tabs">
         <button type="button" class="small ${mode === 'crop' ? '' : 'ghost'}" data-mode="crop">✂️ Crop</button>
@@ -211,7 +211,7 @@ function flyerEditor(root, initial) {
     root.querySelectorAll('[data-lib]').forEach(b => b.onclick = () => {
       b.classList.add('loading');
       touched = true;
-      setSource(loadImg(libUrl(b.dataset.lib, 1500, 1000), true));
+      setSource(loadImg(libUrl(b.dataset.lib)));
     });
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const a = b.dataset.act;
