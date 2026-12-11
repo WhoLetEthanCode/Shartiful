@@ -1,8 +1,12 @@
 // Flyer editor: pick or upload a photo, crop it, put text on it, flatten to one JPEG data URL.
+// Real Papyrus / Comic Sans when the device has them; otherwise the free lookalikes
+// Macondo and Comic Neue Bold, loaded from Google Fonts in index.html (phones lack the originals).
 const FONTS = {
-  papyrus: 'Papyrus, "Papyrus LET", fantasy',
+  papyrus: 'Papyrus, "Papyrus LET", Macondo, fantasy',
   comic: '"Comic Sans MS", "Comic Sans", "Comic Neue", cursive',
 };
+// Canvas text only uses fonts that are already loaded, so fetch the fallbacks before drawing.
+const fontsReady = Promise.all(['bold 40px Macondo', 'bold 40px "Comic Neue"'].map(f => document.fonts.load(f).catch(() => {})));
 // 30 photos from picsum.photos (Unsplash license). They allow cross-origin canvas use.
 const LIBRARY = [10, 11, 13, 16, 17, 19, 25, 28, 29, 30, 35, 39, 40, 43, 46, 49, 53, 56, 57, 58, 63, 65, 68, 74, 75, 77, 82, 83, 84, 96];
 const libUrl = (id, w, h) => `https://picsum.photos/id/${id}/${w}/${h}`;
@@ -235,6 +239,7 @@ function flyerEditor(root, initial) {
   }
 
   if (initial) setSource(loadImg(initial)); else render();
+  fontsReady.then(() => draw());
 
   return {
     // Flattened JPEG data URL, or '' when there is no image.
