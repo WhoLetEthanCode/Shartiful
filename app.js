@@ -17,8 +17,13 @@ async function save(id, ev) {
 async function updateIndex(fn) {
   try { await save('index', fn((await load('index')) || [])); } catch (e) { console.warn('index update failed', e); }
 }
-// Bug reports live in one more text file, read only by the admin page.
-async function addBug(report) { await save('bugs', [...((await load('bugs')) || []), report]); }
+// Bug reports live in one more text file, read only by the admin page. Anyone can write that file,
+// so anything in it that isn't a list of reports is treated as empty rather than breaking the page.
+async function loadBugs() {
+  const list = await load('bugs').catch(() => null);
+  return Array.isArray(list) ? list.filter(b => b && typeof b === 'object') : [];
+}
+async function addBug(report) { await save('bugs', [...(await loadBugs()), report]); }
 const local = {
   get: k => JSON.parse(localStorage.getItem('shartiful:' + k) || 'null'),
   set: (k, v) => localStorage.setItem('shartiful:' + k, JSON.stringify(v)),
@@ -61,18 +66,18 @@ const inviteText = ev => `You're invited to ${ev.title}, ${fmtDate(ev.start)} at
 function shareBox(el, ev) {
   const text = inviteText(ev);
   const mail = 'mailto:?' + new URLSearchParams({ subject: "You're invited to " + ev.title, body: text }).toString().replace(/\+/g, '%20');
+  const copyAndMail = async () => {
+    let copied = true;
+    try { await navigator.clipboard.writeText(ev.link); } catch { copied = false; }
+    el.innerHTML = `<span class="muted">${copied ? 'Link copied.' : esc(ev.link)}</span><a class="btn small ghost" href="${mail}">Email</a>`;
+  };
   const draw = shared => {
     el.innerHTML = `<button class="small" id="share">${shared ? 'Share again' : 'Share'}</button>` +
       (shared ? '<span class="muted">Sent! Tap Share again to send it to someone else.</span>' : '');
     el.querySelector('#share').onclick = async () => {
-      if (navigator.share) {
-        try { await navigator.share({ text }); draw(true); }
-        catch (e) { if (e.name !== 'AbortError') console.warn('share failed', e); }
-        return;
-      }
-      let copied = true;
-      try { await navigator.clipboard.writeText(ev.link); } catch { copied = false; }
-      el.innerHTML = `<span class="muted">${copied ? 'Link copied.' : esc(ev.link)}</span><a class="btn small ghost" href="${mail}">Email</a>`;
+      if (!navigator.share) return copyAndMail();
+      try { await navigator.share({ text }); draw(true); }
+      catch (e) { if (e.name !== 'AbortError') { console.warn('share failed', e); copyAndMail(); } } // cancelled: leave as is
     };
   };
   draw(false);
@@ -133,7 +138,7 @@ async function home() {
   const draw = rows => {
     $app.innerHTML = `<h1>Invites</h1>
       ${eventList('Your events', rows.filter(r => r.hosted))}
-      ${eventList('Events you signed up for', rows.filter(r => !r.hosted && (r.status || r.ev === null)))}`;
+      ${eventList('Events you signed up for', rows.filter(r => !r.hosted && (r.status || (r.ev === null && r.saved.status))))}`;
   };
   const rows = [...hosted.map(m => ({ hosted: true, href: `#/e/${m.id}/${m.key}`, saved: m })),
     ...joined.map(r => ({ href: `#/e/${r.id}`, saved: r }))];
@@ -143,6 +148,11 @@ async function home() {
     try { r.ev = await load(r.saved.id); } catch { r.ev = undefined; }
     // Not loaded: trust what we remember. Loaded: use the RSVP on the event (none if you or the host removed it).
     r.status = r.ev ? r.ev.rsvps.find(x => x.token === r.saved.token)?.status : r.ev === undefined ? r.saved.status : undefined;
+    if (!r.ev) return;
+    // Keep this device's copy current so the list still works next time the events can't be loaded.
+    const fresh = { title: r.ev.title, start: r.ev.start, end: r.ev.end };
+    if (r.hosted) local.set('hosted', (local.get('hosted') || []).map(m => m.id === r.saved.id ? { ...m, ...fresh } : m));
+    else local.set('rsvp:' + r.saved.id, { ...local.get('rsvp:' + r.saved.id), ...fresh, status: r.status });
   }));
   if (location.hash.split('/')[1]) return; // the person moved on while we were loading
   draw(rows);
@@ -207,7 +217,7 @@ async function create() {
   const ev = { ...data, id, hostHash: await sha(key), rsvps: [], created: new Date().toISOString() };
   try { await save(id, ev); } catch (e) { return fail(e); }
   await updateIndex(l => [...l, { id, title: ev.title, start: ev.start, end: ev.end, created: ev.created }]);
-  local.set('hosted', [...(local.get('hosted') || []), { id, key, title: ev.title }]);
+  local.set('hosted', [...(local.get('hosted') || []), { id, key, title: ev.title, start: ev.start, end: ev.end }]);
   location.hash = `#/e/${id}/${key}`;
 }
 
@@ -286,7 +296,7 @@ async function show(id, key) {
     const data = await form(ev);
     await mutate(fresh => Object.assign(fresh, data));
     await updateIndex(l => l.map(e => e.id === id ? { ...e, title: data.title, start: data.start, end: data.end } : e));
-    local.set('hosted', (local.get('hosted') || []).map(m => m.id === id ? { ...m, title: data.title } : m));
+    local.set('hosted', (local.get('hosted') || []).map(m => m.id === id ? { ...m, title: data.title, start: data.start, end: data.end } : m));
   };
   q('#del').onclick = async () => {
     if (!confirm('Delete this event for everyone?')) return;
@@ -330,10 +340,10 @@ function bugForm() {
   $app.innerHTML = `
     <h1>Report a bug</h1>
     <form id="bug" class="card">
-      <label>Name <span class="muted">(optional)</span></label><input name="name" autocomplete="name">
-      <label>Email <span class="muted">(optional)</span></label><input name="email" type="email" autocomplete="email">
+      <label>Name <span class="muted">(optional)</span></label><input name="name" autocomplete="name" maxlength="100">
+      <label>Email <span class="muted">(optional)</span></label><input name="email" type="email" autocomplete="email" maxlength="200">
       <label>What happened, or what feature do you want?</label>
-      <textarea name="text" placeholder="What you were doing, what you expected, and what happened instead. Or the feature you want and why." required></textarea>
+      <textarea name="text" maxlength="5000" placeholder="What you were doing, what you expected, and what happened instead. Or the feature you want and why." required></textarea>
       <p class="actions"><button>Send</button></p>
     </form>`;
   const f = $app.querySelector('#bug');
@@ -345,7 +355,8 @@ function bugForm() {
     try { await addBug(report); } catch (e) { return fail(e); }
     $app.innerHTML = `<h1>Thanks!</h1>
       <p class="center">Thank you for the bug request. Most likely, that bug was actually a feature. Hope you enjoy this silly website.</p>
-      <p class="center"><a href="#/">Home</a></p>`;
+      <p class="center"><button class="small ghost" id="again">Report another</button> <a href="#/">Home</a></p>`;
+    $app.querySelector('#again').onclick = bugForm;
   };
 }
 
@@ -375,8 +386,8 @@ function adminGate() {
 async function admin() {
   $app.innerHTML = '<p class="center muted">Loading…</p>';
   let list, bugs;
-  try { [list, bugs] = await Promise.all([load('index'), load('bugs').catch(() => null)]); list = list || []; } catch (e) { return fail(e); }
-  bugs = (bugs || []).slice().reverse();
+  try { [list, bugs] = await Promise.all([load('index'), loadBugs()]); list = list || []; } catch (e) { return fail(e); }
+  bugs.reverse();
   const events = await Promise.all(list.map(m => load(m.id).catch(() => null).then(ev => ({ ...m, ev }))));
   $app.innerHTML = `
     <h1>Admin</h1>
