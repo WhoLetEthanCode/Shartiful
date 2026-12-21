@@ -17,10 +17,15 @@ async function save(id, ev) {
 async function updateIndex(fn) {
   try { await save('index', fn((await load('index')) || [])); } catch (e) { console.warn('index update failed', e); }
 }
+// Bug reports live in one more text file, read only by the admin page.
+async function addBug(report) { await save('bugs', [...((await load('bugs')) || []), report]); }
 const local = {
   get: k => JSON.parse(localStorage.getItem('shartiful:' + k) || 'null'),
   set: (k, v) => localStorage.setItem('shartiful:' + k, JSON.stringify(v)),
   del: k => localStorage.removeItem('shartiful:' + k),
+  // Every event this browser has RSVP'd to: [{ id, token, name, title?, start?, end? }]
+  rsvps: () => Object.keys(localStorage).filter(k => k.startsWith('shartiful:rsvp:'))
+    .map(k => ({ id: k.slice('shartiful:rsvp:'.length), ...JSON.parse(localStorage.getItem(k) || '{}') })),
 };
 
 // ---------- helpers ----------
@@ -48,6 +53,31 @@ function localParts(iso) {
   const d = new Date(iso);
   return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
 }
+const isPast = ev => calTimes(ev)[1] < new Date();
+// ---------- sharing ----------
+const inviteText = ev => `You're invited to ${ev.title}, ${fmtDate(ev.start)} at ${ev.link}`;
+// Phones (and some browsers) get the system share sheet; after each share, offer to share again so each
+// person can get their own message. Without a share sheet: copy the link and offer an email draft.
+function shareBox(el, ev) {
+  const text = inviteText(ev);
+  const mail = 'mailto:?' + new URLSearchParams({ subject: "You're invited to " + ev.title, body: text }).toString().replace(/\+/g, '%20');
+  const draw = shared => {
+    el.innerHTML = `<button class="small" id="share">${shared ? 'Share again' : 'Share'}</button>` +
+      (shared ? '<span class="muted">Sent! Tap Share again to send it to someone else.</span>' : '');
+    el.querySelector('#share').onclick = async () => {
+      if (navigator.share) {
+        try { await navigator.share({ text }); draw(true); }
+        catch (e) { if (e.name !== 'AbortError') console.warn('share failed', e); }
+        return;
+      }
+      let copied = true;
+      try { await navigator.clipboard.writeText(ev.link); } catch { copied = false; }
+      el.innerHTML = `<span class="muted">${copied ? 'Link copied.' : esc(ev.link)}</span><a class="btn small ghost" href="${mail}">Email</a>`;
+    };
+  };
+  draw(false);
+}
+
 // ---------- calendar ----------
 const icsDate = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
 // Use the host's end time when there is one; otherwise assume a 2-hour event.
@@ -76,11 +106,46 @@ function downloadIcs(ev) {
 }
 
 // ---------- views ----------
-function home() {
-  const mine = local.get('hosted') || [];
-  $app.innerHTML = `
-    <h1>Invites</h1>
-    ${mine.length ? `<h2>Your events</h2>${mine.map(m => `<a class="card row" href="#/e/${m.id}/${m.key}" style="text-decoration:none">${esc(m.title)}</a>`).join('')}` : ''}`;
+// One home-page row. ev is the live event, null if it was deleted, undefined if it couldn't be loaded.
+function eventRow({ href, saved, ev, status }) {
+  const title = ev?.title || saved.title || (ev === null ? 'Cancelled event' : 'Event');
+  const when = ev?.start || saved.start;
+  const tag = ev === null ? '<span class="tag cancelled">Cancelled</span>'
+    : status ? `<span class="tag">${STATUS[status][0]} ${STATUS[status][1]}</span>` : '';
+  return `<a class="card row event-row${ev === null ? ' gone' : ''}" href="${href}">
+    <div><b>${esc(title)}</b>${when ? `<div class="muted">${fmtRange(when, ev ? ev.end : saved.end)}</div>` : ''}</div>${tag}</a>`;
+}
+// Upcoming (soonest first), then a Past heading (most recent first). Cancelled events sit with whichever fits their date.
+function eventList(heading, rows) {
+  if (!rows.length) return '';
+  const when = r => r.ev || r.saved;
+  const t = r => when(r).start ? new Date(when(r).start).getTime() : 0;
+  const past = rows.filter(r => when(r).start && isPast(when(r))).sort((a, b) => t(b) - t(a));
+  const upcoming = rows.filter(r => !past.includes(r)).sort((a, b) => t(a) - t(b));
+  return `<h2>${heading}</h2>${upcoming.map(eventRow).join('') || '<p class="muted">Nothing coming up.</p>'}` +
+    (past.length ? `<h3>Past</h3>${past.map(eventRow).join('')}` : '');
+}
+
+async function home() {
+  const hosted = local.get('hosted') || [];
+  const hostedIds = new Set(hosted.map(m => m.id));
+  const joined = local.rsvps().filter(r => !hostedIds.has(r.id));
+  const draw = rows => {
+    $app.innerHTML = `<h1>Invites</h1>
+      ${eventList('Your events', rows.filter(r => r.hosted))}
+      ${eventList('Events you signed up for', rows.filter(r => !r.hosted && (r.status || r.ev === null)))}`;
+  };
+  const rows = [...hosted.map(m => ({ hosted: true, href: `#/e/${m.id}/${m.key}`, saved: m })),
+    ...joined.map(r => ({ href: `#/e/${r.id}`, saved: r }))];
+  // Draw from what this browser remembers, then again once the live events load.
+  draw(rows.map(r => ({ ...r, ev: undefined, status: r.saved.status })));
+  await Promise.all(rows.map(async r => {
+    try { r.ev = await load(r.saved.id); } catch { r.ev = undefined; }
+    // Not loaded: trust what we remember. Loaded: use the RSVP on the event (none if you or the host removed it).
+    r.status = r.ev ? r.ev.rsvps.find(x => x.token === r.saved.token)?.status : r.ev === undefined ? r.saved.status : undefined;
+  }));
+  if (location.hash.split('/')[1]) return; // the person moved on while we were loading
+  draw(rows);
 }
 
 function form(ev = {}) {
@@ -153,8 +218,10 @@ async function show(id, key) {
   if (!ev) { $app.innerHTML = '<h1>Event not found</h1><p class="center"><a href="#/">Home</a></p>'; return; }
   const isHost = key && (await sha(key)) === ev.hostHash;
   ev.link = base() + '#/e/' + id;
-  const me = local.get('rsvp:' + id); // { token, name }
+  const me = local.get('rsvp:' + id); // { token, name, status, title, start, end }
+  const remember = (extra = {}) => local.set('rsvp:' + id, { ...me, ...extra, title: ev.title, start: ev.start, end: ev.end });
   const mine = me && ev.rsvps.find(r => r.token === me.token);
+  if (me) remember({ status: mine?.status });
   const full = ev.cap && going(ev) >= ev.cap && mine?.status !== 'yes';
   const counts = Object.keys(STATUS).map(s => [s, ev.rsvps.filter(r => r.status === s)]);
 
@@ -167,6 +234,7 @@ async function show(id, key) {
       <div class="row"><span class="ico">👥</span>${ev.cap ? `${going(ev)} / ${ev.cap} spots taken` : `${going(ev)} going · unlimited spots`}</div>
       ${ev.description ? `<p class="desc">${esc(ev.description)}</p>` : ''}
       <div class="actions"><a class="btn small ghost" href="${googleCal(ev)}" target="_blank">Google Calendar</a><button class="small ghost" id="ics">Apple / Outlook (.ics)</button></div>
+      <div class="actions share" id="sharebox"></div>
     </div>
     <div class="card">
       ${mine ? `<p class="center">You're <b>${STATUS[mine.status][1]}</b>, ${esc(mine.name)}</p>` : `<input id="name" placeholder="Your name" value="${esc(me?.name)}">`}
@@ -187,6 +255,7 @@ async function show(id, key) {
 
   const q = s => $app.querySelector(s);
   q('#ics').onclick = () => downloadIcs(ev);
+  shareBox(q('#sharebox'), ev);
 
   // read-modify-write so we don't clobber RSVPs that came in since page load
   const mutate = async fn => {
@@ -199,7 +268,7 @@ async function show(id, key) {
     const name = mine ? mine.name : q('#name').value.trim();
     if (!name) { q('#name').focus(); return; }
     const token = me?.token || rand(12);
-    local.set('rsvp:' + id, { token, name });
+    remember({ token, name, status: b.dataset.s });
     mutate(fresh => {
       if (b.dataset.s === 'yes' && fresh.cap && going(fresh) >= fresh.cap && !fresh.rsvps.some(r => r.token === token && r.status === 'yes')) {
         alert('Sorry, it just filled up.'); return;
@@ -235,6 +304,7 @@ async function route() {
   if (page === 'new') create();
   else if (page === 'e' && id) show(id, key);
   else if (page === 'why') why();
+  else if (page === 'bug') bugForm();
   else if (page && (await sha(page)) === ADMIN_PATH_HASH) adminGate();
   else home();
 }
@@ -254,6 +324,29 @@ function why() {
     <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
     <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>
     <img class="poster" src="founders.jpg" alt="Emily and Ethan">`;
+}
+
+function bugForm() {
+  $app.innerHTML = `
+    <h1>Report a bug</h1>
+    <form id="bug" class="card">
+      <label>Name <span class="muted">(optional)</span></label><input name="name" autocomplete="name">
+      <label>Email <span class="muted">(optional)</span></label><input name="email" type="email" autocomplete="email">
+      <label>What happened, or what feature do you want?</label>
+      <textarea name="text" placeholder="What you were doing, what you expected, and what happened instead. Or the feature you want and why." required></textarea>
+      <p class="actions"><button>Send</button></p>
+    </form>`;
+  const f = $app.querySelector('#bug');
+  f.onsubmit = async e => {
+    e.preventDefault();
+    if (!f.text.value.trim()) { f.text.value = ''; f.reportValidity(); return; }
+    f.querySelector('button').disabled = true;
+    const report = { id: rand(8), name: f.name.value.trim(), email: f.email.value.trim(), text: f.text.value.trim(), at: new Date().toISOString() };
+    try { await addBug(report); } catch (e) { return fail(e); }
+    $app.innerHTML = `<h1>Thanks!</h1>
+      <p class="center">Thank you for the bug request. Most likely, that bug was actually a feature. Hope you enjoy this silly website.</p>
+      <p class="center"><a href="#/">Home</a></p>`;
+  };
 }
 
 // Admin lives at an unlisted address; only hashes are stored here, never the address or login.
@@ -281,8 +374,9 @@ function adminGate() {
 
 async function admin() {
   $app.innerHTML = '<p class="center muted">Loading…</p>';
-  let list;
-  try { list = (await load('index')) || []; } catch (e) { return fail(e); }
+  let list, bugs;
+  try { [list, bugs] = await Promise.all([load('index'), load('bugs').catch(() => null)]); list = list || []; } catch (e) { return fail(e); }
+  bugs = (bugs || []).slice().reverse();
   const events = await Promise.all(list.map(m => load(m.id).catch(() => null).then(ev => ({ ...m, ev }))));
   $app.innerHTML = `
     <h1>Admin</h1>
@@ -295,7 +389,13 @@ async function admin() {
         ${Object.entries(STATUS).map(([s, [emo]]) => `<div class="row"><span class="ico">${emo}</span>${ev.rsvps.filter(r => r.status === s).map(r => esc(r.name)).join(', ') || '<span class="muted">—</span>'}</div>`).join('')}
         <div class="actions"><a class="btn small ghost" href="${DB + id}" target="_blank">Raw JSON</a></div>`
         : '<div class="muted">Missing (already deleted)</div>'}
-      </div>`).join('')}`;
+      </div>`).join('')}
+    <h2>Bug reports (${bugs.length})</h2>
+    ${bugs.map(b => `
+      <div class="card">
+        <div class="muted">${fmtDate(b.at)} · ${esc(b.name) || 'Anonymous'}${b.email ? ` · <a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''}</div>
+        <p class="desc">${esc(b.text)}</p>
+      </div>`).join('') || '<p class="muted">None yet.</p>'}`;
   $app.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Delete this event for everyone?')) return;
     try { await save(b.dataset.del, null); } catch (e) { return fail(e); }
