@@ -76,3 +76,4 @@ select { font: inherit; color: inherit; padding: 10px; border-radius: 12px; bord
 .tag { font-size: 13px; white-space: nowrap; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); }
 .tag.cancelled { background: #b3261e; color: #fff; }
 .share { align-items: center; }
+.hint { margin: 6px 0 0; font-size: 13px; }

@@ -342,6 +342,7 @@ function bugForm() {
     <form id="bug" class="card">
       <label>Name <span class="muted">(optional)</span></label><input name="name" autocomplete="name" maxlength="100">
       <label>Email <span class="muted">(optional)</span></label><input name="email" type="email" autocomplete="email" maxlength="200">
+      <p class="muted hint">Reports are saved where anyone could find them, so only leave an email you don't mind being public.</p>
       <label>What happened, or what feature do you want?</label>
       <textarea name="text" maxlength="5000" placeholder="What you were doing, what you expected, and what happened instead. Or the feature you want and why." required></textarea>
       <p class="actions"><button>Send</button></p>
