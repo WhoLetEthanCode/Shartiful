@@ -14,6 +14,7 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 main { max-width: 560px; margin: 0 auto; padding: 0 16px 60px; }
 h1 { font-size: 44px; line-height: 1.05; margin: 12px 0 20px; text-align: center; }
 h2 { font-size: 18px; margin: 28px 0 10px; }
+h3 { font-size: 15px; margin: 20px 0 8px; opacity: .7; }
 a { color: inherit; }
 .btn, button {
   font: inherit; font-weight: 600; cursor: pointer; border: 0; border-radius: 999px;
@@ -70,3 +71,9 @@ select { font: inherit; color: inherit; padding: 10px; border-radius: 12px; bord
 .text-row input[type=range] { width: 80px; padding: 0; }
 .text-row input[type=color] { width: 40px; height: 36px; padding: 2px; flex: none; }
 @media (max-width: 480px) { .lib { grid-template-columns: repeat(3, 1fr); } .text-row { flex-wrap: wrap; } }
+.event-row { text-decoration: none; justify-content: space-between; }
+.event-row.gone b { text-decoration: line-through; opacity: .6; }
+.tag { font-size: 13px; white-space: nowrap; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); }
+.tag.cancelled { background: #b3261e; color: #fff; }
+.share { align-items: center; }
+.hint { margin: 6px 0 0; font-size: 13px; }
